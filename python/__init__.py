@@ -73,6 +73,19 @@ JES_SOURCES = [
     "RelativeBal",
     "RelativeSample",
 ]
+JES_SOURCES_2024 = [ #neue Liste wie aus CROWN
+    "Absolute",
+    "Absolute_2024",
+    "BBEC1",
+    "BBEC1_2024",
+    "EC2",
+    "EC2_2024",
+    "FlavorQCD",
+    "HF",
+    "HF_2024",
+    "RelativeBal",
+    "RelativeSample_2024",
+]
 BASE_PATH_DEFAULT = os.path.join(os.environ.get("CMSSW_BASE", "."), "src/CombineHarvester/TauIDSFMeasurement/shapes")
 
 
@@ -102,46 +115,116 @@ def add_systematics(cb, era_tag, embedding):
     # Run2 Prefiring Unerctainty: https://twiki.cern.ch/twiki/bin/viewauth/CMS/L1PrefiringWeightRecipe
     if not run3 and era_tag != "Run2018":
         add(["mt"], mc, "CMS_prefiring", "shape", 1.0)
-
-    # Pileup reweighting, correlated between eras (no $ERA in the name).
-    add(["mt"], mc, "CMS_PileUp", "shape", 1.0)
-
-    # Muon trigger/ID/iso: separate for MC and embedding, 4% in mm (two muons).
-    add(["mt"], mc, "CMS_eff_m_trigger_$ERA", "shape", 1.0)
-    # For Run3 the muon trigger ID/ISO/trigger uncertainties are derived from the SF measurement itself and is not a fiexed 4% uncertainty.
+    # Pileup uncertainties.
+    pileup_name = "CMS_pileup_2024" if run3 else "CMS_PileUp"
+    add(["mt"], mc, pileup_name, "shape", 1.0)
+    # Muon ID, isolation and trigger uncertainties. für unseren neuen Workflow gibt das alle shapes
     if run3:
-        for name in ["id", "iso"]:
-            add(["mt", "mm"], EMB_PROCESSES, f"CMS_eff_m_{name}_emb_$ERA", "shape", 1.0)
-            add(["mt", "mm"], mc, f"CMS_eff_m_{name}_$ERA", "shape", 1.0)
-        add(["mt", "mm"], EMB_PROCESSES, "CMS_eff_m_trigger_emb_$ERA", "shape", 1.0)
+        for kind in ("id", "iso"):
+            for source in ("stat_2024", "syst"):
+                add(
+                    ["mt", "mm"], mc,
+                    f"CMS_eff_m_{kind}_{source}", "shape", 1.0,
+                )
+
+        for source in ("stat_2024", "syst"):
+            add(
+                ["mt"], mc,
+                f"CMS_eff_m_trigger_{source}", "shape", 1.0,
+            )
+
+        for name in (
+            "CMS_eff_m_id_stat_emb_2024",
+            "CMS_eff_m_id_syst_emb",
+            "CMS_eff_m_iso_stat_emb_2024",
+            "CMS_eff_m_iso_syst_emb",
+            "CMS_eff_m_trigger_stat_emb_2024",
+            "CMS_eff_m_trigger_syst_emb_2024",
+            "CMS_eff_m_emb_selection_stat_2024",
+            "CMS_eff_m_emb_selection_syst_2024",
+        ):
+            add(["mt", "mm"], EMB_PROCESSES, name, "shape", 1.0)
+
     else:
-        add(["mt", "mm"], EMB_PROCESSES, "CMS_eff_m_trigger_emb_$ERA", "lnN", 1.02)
+        add(["mt"], mc, "CMS_eff_m_trigger_$ERA", "shape", 1.0)
+        add(
+            ["mt", "mm"], EMB_PROCESSES,
+            "CMS_eff_m_trigger_emb_$ERA", "lnN", 1.02,
+        )
         for name in ["id", "iso"]:
             add(["mt"], EMB_PROCESSES, f"CMS_eff_m_{name}_emb", "lnN", 1.02)
             add(["mm"], EMB_PROCESSES, f"CMS_eff_m_{name}_emb", "lnN", 1.04)
             add(["mt"], mc, "CMS_eff_m_" + name, "lnN", 1.02)
             add(["mm"], mc, "CMS_eff_m_" + name, "lnN", 1.04)
 
-    # Tau ID and ES of simulation. The embedded signal's ID and ES are what we measure, so they get no nuisance here.
-    # The shifts in the ntuples are split in decay mode and tau pt (ES_ID_SCHEME "dm_pt_binned" in CROWN).
-    for dm in ["dm0", "dm1", "dm10", "dm11"]:
-        for pt in ["20to40", "40toInf"]:
-            add(["mt"], ["ZTT", "TTT", "TTL", "VVT", "VVL", "STT", "STL"], f"CMS_eff_t_{dm}_{pt}_$ERA", "shape", 1.0)
-            add(["mt"], ["ZTT", "TTT", "TTL", "VVT", "VVL", "STT", "STL"], f"CMS_scale_t_{dm}_{pt}_$ERA", "shape", 1.0)
+    # Tau ID and energy-scale uncertainties of the simulated backgrounds.
+    tau_mc_processes = ["ZTT", "TTT", "TTL", "VVT", "VVL", "STT", "STL"]
 
-    for source in JES_SOURCES:
-        add(["mt"], mc, "CMS_scale_j_" + source, "shape", 1.0)
+    if run3:
+        for dm in (0, 1, 10, 11):
+            for pt in ("20to40", "40to60", "60toInf"):
+                add(
+                    ["mt"], tau_mc_processes,
+                    f"CMS_eff_t_DeepTau2018v2p5_VSjet_DM{dm}_pT{pt}_2024",
+                    "shape", 1.0,
+                )
+                add(
+                    ["mt"], tau_mc_processes,
+                    f"CMS_scale_t_DM{dm}_genTau_pT{pt}_2024",
+                    "shape", 1.0,
+                )
+    else: # hier das alte SetUp von Jan , nochmal nachfragen 
+        for dm in ("dm0", "dm1", "dm10", "dm11"):
+            for pt in ["20to40", "40toInf"]:
+                add(
+                    ["mt"], tau_mc_processes,
+                    f"CMS_eff_t_{dm}_{pt}_$ERA", "shape", 1.0,
+                )
+                add(
+                    ["mt"], tau_mc_processes,
+                    f"CMS_scale_t_{dm}_{pt}_$ERA", "shape", 1.0,
+                )
+    # Neue Anforderungen für 2024 bzw neue Liste 
+    jes_sources = JES_SOURCES_2024 if run3 else JES_SOURCES
+
+    for source in jes_sources:
+        add(
+            ["mt"], mc,
+            f"CMS_scale_j_{source}", "shape", 1.0,
+        )
 
     # HEM issue in 2018
     if era_tag == "Run2018":
         add(["mt"], mc, "CMS_scale_j_HEMIssue_$ERA", "shape", 1.0)
 
     # MET energy scale and recoil
-    add(["mt"], ["ZTT", "TT", "TTT", "TTL", "TTJ", "W", "ZJ", "ZL", "VV", "VVT", "VVL", "VVJ", "STT", "STL", "STJ"], "CMS_scale_met_unclustered_energy_$ERA", "shape", 1.0)
-    add(["mt"], ["ZTT", "ZL", "ZJ", "W"], "CMS_scale_met_$ERA", "shape", 1.0)
-    add(["mt"], ["ZTT", "ZL", "ZJ", "W"], "CMS_res_met_$ERA", "shape", 1.0)
+    if run3: #andere Namen als für Run2 LoL
+        unclustered_name = "CMS_scale_met_unclustered_energy_2024"
+        recoil_response_name = "CMS_scale_met_recoil_response_2024"
+        recoil_resolution_name = "CMS_res_met_recoil_resolution_2024"
+    else:
+        unclustered_name = "CMS_scale_met_unclustered_energy_$ERA"
+        recoil_response_name = "CMS_scale_met_$ERA"
+        recoil_resolution_name = "CMS_res_met_$ERA"
 
-    # Cross sections (Background normalisations)
+    add(
+        ["mt"],
+        [
+            "ZTT", "TT", "TTT", "TTL", "TTJ", "W", "ZJ", "ZL",
+            "VV", "VVT", "VVL", "VVJ", "STT", "STL", "STJ",
+        ],
+        unclustered_name, "shape", 1.0,
+    )
+    add(
+        ["mt"], ["ZTT", "ZL", "ZJ", "W"],
+        recoil_response_name, "shape", 1.0,
+    )
+    add(
+        ["mt"], ["ZTT", "ZL", "ZJ", "W"],
+        recoil_resolution_name, "shape", 1.0,
+    )
+
+    # Cross sections (Background normalisations) - angepasst von Christian
     if run3:
         add(["mt", "mm"], ["VVT", "VVJ", "VVL", "VV"], "CMS_htt_vvXsec", "lnN", 1.06)       # VV
         add(["mt", "mm"], ["TTT", "TTL", "TTJ", "TT"], "CMS_htt_tjXsec", "lnN", 1.052)      # TT https://twiki.cern.ch/twiki/bin/view/LHCPhysics/TtbarNNLO
@@ -163,18 +246,37 @@ def add_systematics(cb, era_tag, embedding):
     add(["mt"], ["TTT", "TTL", "TTJ", "TT"], "CMS_htt_ttbarShape", "shape", 1.0)
 
     # Muon -> tau_h fakes: ES of the fake and fake-rate SFs in 5 eta (wheel) regions.
-    add(["mt"], ["ZL"], "CMS_scale_fake_m_$ERA", "shape", 1.0)
-    for i in range(1, 6):
-        add(["mt"], ["ZL"], f"CMS_fake_m_WH{i}_$ERA", "shape", 1.0)
-    # Jet -> tau_h fakes:
-    add(["mt"], ["W", "TTJ", "ZJ", "VVJ", "STJ"], "CMS_fake_j_$ERA", "shape", 1.0)
+    if run3:
+        for dm in (0, 1, 10, 11):
+            add(
+                ["mt"], ["ZL"],
+                f"CMS_scale_t_DM{dm}_genMuon_2024", #new naming
+                "shape", 1.0,
+            )
+
+        for i in range(1, 6):
+            add(
+                ["mt"], ["ZL"],
+                f"CMS_fake_t_DeepTau2018v2p5_VSmu_wheel{i}_2024", #new naming
+                "shape", 1.0,
+            )
+    else:
+        add(["mt"], ["ZL"], "CMS_scale_fake_m_$ERA", "shape", 1.0)
+        for i in range(1, 6):
+            add(["mt"], ["ZL"], f"CMS_fake_m_WH{i}_$ERA", "shape", 1.0)
 
     ## Embedding-specific uncertainties:
+        # Jet -> tau_h fake uncertainty, including single top.
+    add(
+        ["mt"], ["W", "TTJ", "ZJ", "VVJ", "STJ"],
+        "CMS_fake_j_$ERA", "shape", 1.0,
+    )
     # Embedding selection trigger efficiency
-    if run3:
-        add(["mt", "mm"], EMB_PROCESSES, "CMS_eff_m_emb_selection_trigger_$ERA", "shape", 1.0)  # For Run3 those come from the SF measurement itself
-    else:
-        add(["mt", "mm"], EMB_PROCESSES, "CMS_eff_m_emb_selection_trigger_$ERA", "lnN", 1.04)
+    if not run3:
+        add(
+            ["mt", "mm"], EMB_PROCESSES,
+            "CMS_eff_m_emb_selection_trigger_$ERA", "lnN", 1.04,
+        )
     # estimate the contamination of ttbar events in the embedded sample. 10% shape uncertainty of assumed ttbar->tautau event shape  // this should be included to input ntuples
     add(["mt"], EMB_PROCESSES, "CMS_emb_ttbar_contamination_$ERA", "shape", 1.0)
 
@@ -241,13 +343,37 @@ def produce_datacards(
     # --- 2. systematics -------------------------------------------------------
     add_systematics(cb, era_tag, embedding)
 
-    # --- 3. templates from file ----------------------------------------------
+    """# --- 3. templates from file ----------------------------------------------
     for chn in channels:
         folder = input_folder_mt if chn == "mt" else input_folder_mm
         path = os.path.join(base_path, folder, f"htt_{chn}.inputs-sm-{era_tag}{postfix}.root")
         cb.cp().channel([chn]).backgrounds().ExtractShapes(path, "$BIN/$PROCESS", "$BIN/$PROCESS_$SYSTEMATIC")
         if chn == "mt":
-            cb.cp().channel([chn]).signals().ExtractShapes(path, "$BIN/$PROCESS_$MASS", "$BIN/$PROCESS_$MASS_$SYSTEMATIC")
+            cb.cp().channel([chn]).signals().ExtractShapes(path, "$BIN/$PROCESS_$MASS", "$BIN/$PROCESS_$MASS_$SYSTEMATIC")"""
+        # --- 3. templates from file ----------------------------------------------
+    for chn in channels:
+        folder = input_folder_mt if chn == "mt" else input_folder_mm
+        path = os.path.join(
+            base_path,
+            folder,
+            f"htt_{chn}.inputs-sm-{era_tag}{postfix}.root",
+        )
+
+        cb.cp().channel([chn]).backgrounds().ExtractShapes(
+            path,
+            "$BIN/$PROCESS",
+            "$BIN/$PROCESS_$SYSTEMATIC",
+        )
+
+        if chn == "mt":
+            cb.cp().channel([chn]).signals().ExtractShapes(
+                path,
+                "$BIN/$PROCESS_$MASS",
+                "$BIN/$PROCESS_$MASS_$SYSTEMATIC",
+            )
+        cb.cp().channel([chn]).backgrounds().ExtractShapes(
+            path, "$BIN/$PROCESS", "$BIN/$PROCESS_$SYSTEMATIC"
+        )
 
     # --- 4. template treatment -----------------------------------------------
     # Empty processes/templates make combine fail: drop them (and their systematics).
