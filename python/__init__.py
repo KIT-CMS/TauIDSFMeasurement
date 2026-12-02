@@ -120,6 +120,17 @@ def add_systematics(cb, era_tag, embedding):
     add(["mt"], mc, pileup_name, "shape", 1.0)
     # Muon ID, isolation and trigger uncertainties. für unseren neuen Workflow gibt das alle shapes
     if run3:
+        # MC muon momentum scale and resolution uncertainties.
+        for name in (
+            "CMS_scale_m_stat",
+            "CMS_scale_m_syst2024",
+            "CMS_res_m_stat",
+            "CMS_res_m_syst_2024",
+        ):
+            add(["mt", "mm"], mc, name, "shape", 1.0)
+         # Jet energy resolution uncertainty for MC backgrounds.
+
+        add(["mt"], mc, "CMS_res_j_2024", "shape", 1.0)
         for kind in ("id", "iso"):
             for source in ("stat_2024", "syst"):
                 add(
@@ -244,7 +255,11 @@ def add_systematics(cb, era_tag, embedding):
 
     # TT shape reweighting
     add(["mt"], ["TTT", "TTL", "TTJ", "TT"], "CMS_htt_ttbarShape", "shape", 1.0)
-
+    if run3: #weil wir es haben 
+        add(
+            ["mt"], ["ZTT", "ZL", "ZJ"],
+            "CMS_htt_zptReweight_2024", "shape", 1.0,
+        )
     # Muon -> tau_h fakes: ES of the fake and fake-rate SFs in 5 eta (wheel) regions.
     if run3:
         for dm in (0, 1, 10, 11):
@@ -371,9 +386,6 @@ def produce_datacards(
                 "$BIN/$PROCESS_$MASS",
                 "$BIN/$PROCESS_$MASS_$SYSTEMATIC",
             )
-        cb.cp().channel([chn]).backgrounds().ExtractShapes(
-            path, "$BIN/$PROCESS", "$BIN/$PROCESS_$SYSTEMATIC"
-        )
 
     # --- 4. template treatment -----------------------------------------------
     # Empty processes/templates make combine fail: drop them (and their systematics).
